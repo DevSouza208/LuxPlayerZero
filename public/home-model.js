@@ -48,6 +48,9 @@ export function classifyItem(item, settings = DEFAULT_SETTINGS, compiledKeywords
   if (path.startsWith('/live/')) return 'tv';
   if (path.startsWith('/movie/')) return 'movies';
   if (path.startsWith('/series/')) return 'series';
+  // Xtream playlists may omit the /live prefix: /user/password/numeric-id.
+  // Match only the complete numeric stream path, before category heuristics.
+  if (/^\/[^/]+\/[^/]+\/\d+(?:\.(?:ts|m3u8))?\/?$/.test(path)) return 'tv';
   const group = normalize(item?.group);
   const name = normalize(item?.name);
   // Os campos do admin permitem usar qualquer grupo da M3U em cada vitrine.
