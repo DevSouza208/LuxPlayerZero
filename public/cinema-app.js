@@ -567,14 +567,16 @@ els.file.addEventListener('change', async () => {
 
 /* Teste M3U do visitante: leitura direta no navegador, sem Pages Functions,
    gateway, R2, D1 ou proxy. A origem precisa permitir CORS. */
+const guestDirectCard = $('guest-direct-card');
 const guestDirectButton = $('guest-direct-open');
 const guestDirectDialog = $('guest-direct-dialog');
 const guestDirectUrl = $('guest-direct-url');
 const guestDirectLoad = $('guest-direct-load');
 const guestDirectFile = $('guest-direct-file');
 const guestDirectStatus = $('guest-direct-status');
+if (guestDirectCard) guestDirectCard.hidden = !isGuestMode();
 if (guestDirectButton) {
-  guestDirectButton.hidden = !isGuestMode();
+  $('guest-direct-dialog')?.querySelector('[data-close-guest-direct]')?.addEventListener('click', () => $('guest-direct-dialog')?.close());
   guestDirectButton.addEventListener('click', () => {
     if (isGuestMode() && guestDirectDialog?.showModal) guestDirectDialog.showModal();
   });
