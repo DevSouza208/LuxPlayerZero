@@ -36,6 +36,27 @@ export function parseTvCuratedCatalog(value){
  }
  return {byId,byName,order};
 }
+
+// Provider folders take precedence over the legacy map for recognized flat groups.
+const providerFolders=new Map(Object.entries({
+ 'abertos':['TV aberta','Abertos'],'band':['TV aberta','Band'],'record':['TV aberta','Record'],'sbt':['TV aberta','SBT'],
+ 'globo sudeste':['TV aberta','Globo Sudeste'],'globo sul':['TV aberta','Globo Sul'],
+ 'globo nordeste':['TV aberta','Globo Nordeste'],'globo norte':['TV aberta','Globo Norte'],
+ 'globo centro oeste':['TV aberta','Globo Centro-Oeste'],
+ 'esportes':['Esportes','Esportes'],'esportes ppv':['Esportes','PPV'],'premiere':['Esportes','Premiere'],
+ 'sportv':['Esportes','SporTV'],'e5pn':['Esportes','ESPN'],'espn':['Esportes','ESPN'],
+ 'nba nfl':['Esportes','NBA/NFL'],'jogos do dia':['Esportes','Jogos do dia'],
+ 'filmes e series':['Filmes','Filmes e séries'],'hbo':['Filmes','HBO'],'telecine':['Filmes','Telecine'],
+ 'infantis':['Infantil','Infantil'],'noticias':['Notícias','Notícias'],
+ 'documentarios':['Documentários','Documentários'],'discovery':['Documentários','Discovery'],
+ 'variedades':['Variedades','Variedades'],'a fazenda 18':['Variedades','A Fazenda 18'],
+ 'religiosos':['Religiosos','Religiosos'],'canais 24h':['24 horas','Canais 24h'],'adultos':['Adulto','Adulto']
+}));
+function providerFolder(item){
+ const row=providerFolders.get(normalizeSearchText(item?.group));
+ return row?{group:row[0],subgroup:row[1],visible:true}:null;
+}
+
 export function curatedTvGroups(sourceGroups,catalog){
  const categories=new Map([...catalog.order].map(([label])=>[label,{key:'curated:'+label,label,groups:[],channels:[],subgroups:[]} ])),groups=[],channels=[];
  for(const original of sourceGroups||[]){
@@ -44,7 +65,7 @@ export function curatedTvGroups(sourceGroups,catalog){
   let chosen=null,metadata=null;
   for(const item of entries){
    if(channelCountry(item.name,item.group).international)continue;
-   const row=catalog.byId.get(providerChannelId(item))||catalog.byName.get(nameKey(item.name));
+   const row=providerFolder(item)||catalog.byId.get(providerChannelId(item))||catalog.byName.get(nameKey(item.name));
    if(row?.visible===false||HIDDEN_GROUPS.has(row?.group)||HIDDEN_SUBGROUPS.has(row?.subgroup))continue;
    // Prefer a mapped visible source; never invent a playable channel from the JSON.
    if(!chosen){chosen=item;metadata=row||null}
