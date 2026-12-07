@@ -5,7 +5,7 @@ import { session as accountSession } from './account-security.js';
  * Nunca funciona como proxy público: exige segredo forte + cookie HttpOnly
  * + lista explícita de hosts permitidos. Não armazena catálogo/vídeo.
  */
-const MAX_CATALOG_BYTES = 20 * 1024 * 1024;
+const MAX_CATALOG_BYTES = 256 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 // Acesso lembrado por 7 dias em cookie HttpOnly; a chave nunca vai ao frontend persistente.
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -218,7 +218,7 @@ export async function catalog(request, env, fetcher = fetch) {
     const { response } = await fetchAllowed(rawUrl, env, { signal: AbortSignal.timeout(20000) }, fetcher);
     if (!response.ok) return apiError(502, 'Servidor de origem retornou HTTP ' + response.status + '.');
     const size = Number(response.headers.get('content-length') || '0');
-    if (size > MAX_CATALOG_BYTES) return apiError(413, 'Catálogo maior que 20 MB.');
+    if (size > MAX_CATALOG_BYTES) return apiError(413, 'Catálogo maior que 256 MB.');
     const text = await readLimited(response.body, MAX_CATALOG_BYTES);
     return apiOk({ content: text });
   } catch (error) {
