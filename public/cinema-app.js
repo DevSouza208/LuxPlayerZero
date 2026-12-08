@@ -9,7 +9,7 @@ import {createPlayerModal} from './player-modal.js';
 import {createCatalogCache} from './catalog-cache.js';
 import {isGuestMode} from './guest-mode.js';
 const guestCatalogCache = isGuestMode() ? createCatalogCache() : null;
-import { isHttpUrl, normalizeXtreamBase, buildXtreamLiveUrl, inferKind } from './playlist.js';
+import { isHttpUrl, normalizeXtreamBase, buildXtreamLiveUrl, inferKind, parseM3u } from './playlist.js';
 import { createBridge, isBridgeRequired } from './gateway.js';
 import { describeBridge } from './bridge-state.js';
 import { preferHttps, xtreamM3uUrl } from './direct-source.js';
@@ -564,6 +564,80 @@ els.file.addEventListener('change', async () => {
   } catch (error) { fail(errorText(error)); }
   finally { els.file.value = ''; }
 });
+
+/* Teste M3U do visitante: leitura direta no navegador, sem Pages Functions,
+   gateway, R2, D1 ou proxy. A origem precisa permitir CORS. */
+const guestDirectCard = $('guest-direct-card');
+const guestDirectButton = $('guest-direct-open');
+const guestDirectDialog = $('guest-direct-dialog');
+const guestDirectUrl = $('guest-direct-url');
+const guestDirectLoad = $('guest-direct-load');
+const guestDirectFile = $('guest-direct-file');
+const guestDirectStatus = $('guest-direct-status');
+if (guestDirectCard) guestDirectCard.hidden = !isGuestMode();
+if (guestDirectButton) {
+  $('guest-direct-dialog')?.querySelector('[data-close-guest-direct]')?.addEventListener('click', () => $('guest-direct-dialog')?.close());
+  guestDirectButton.addEventListener('click', () => {
+    if (isGuestMode() && guestDirectDialog?.showModal) guestDirectDialog.showModal();
+  });
+}
+function applyGuestDirectM3u(contents, baseUrl, label) {
+  const entries = parseM3u(contents, baseUrl);
+  if (!entries.length) throw new Error('A M3U foi lida, mas não contém endereços HTTP/HTTPS válidos.');
+  setChannels(entries, label, null, false);
+  if (guestDirectStatus) guestDirectStatus.textContent = entries.length.toLocaleString('pt-BR') + ' entradas lidas diretamente neste navegador.';
+  guestDirectDialog?.close();
+  note(entries.length.toLocaleString('pt-BR') + ' itens carregados diretamente, sem Cloudflare.', 'info');
+}
+guestDirectLoad?.addEventListener('click', async () => {
+  if (!isGuestMode()) return;
+  const raw = guestDirectUrl?.value.trim();
+  if (!raw) { if (guestDirectStatus) guestDirectStatus.textContent = 'Informe a URL da playlist.'; return; }
+  let url;
+  try {
+    url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use uma URL HTTP ou HTTPS.');
+    if (location.protocol === 'https:' && url.protocol !== 'https:') throw new Error('Como o Lux está em HTTPS, o navegador bloqueia listas HTTP. Use o endereço HTTPS do fornecedor.');
+  } catch (error) {
+    if (guestDirectStatus) guestDirectStatus.textContent = error.message;
+    return;
+  }
+  guestDirectLoad.disabled = true;
+  guestDirectLoad.textContent = 'Lendo lista...';
+  if (guestDirectStatus) guestDirectStatus.textContent = 'Conectando diretamente ao endereço informado...';
+  try {
+    const response = await fetch(url.href, {
+      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+      referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(45000)
+    });
+    if (!response.ok) throw new Error('O servidor respondeu HTTP ' + response.status + '.');
+    const length = Number(response.headers.get('content-length') || 0);
+    if (length > 50 * 1024 * 1024) throw new Error('A lista ultrapassa o limite de 50 MB para este teste.');
+    const contents = await response.text();
+    if (contents.length > 50 * 1024 * 1024) throw new Error('A lista ultrapassa o limite de 50 MB para este teste.');
+    applyGuestDirectM3u(contents, url.href, 'M3U direta (visitante)');
+  } catch (error) {
+    const message = /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(error.message)
+      ? 'O navegador não conseguiu ler a lista diretamente. Verifique CORS no fornecedor e se a URL HTTPS está acessível.'
+      : error.message;
+    if (guestDirectStatus) guestDirectStatus.textContent = message;
+  } finally {
+    guestDirectLoad.disabled = false;
+    guestDirectLoad.textContent = 'Carregar lista diretamente';
+  }
+});
+guestDirectFile?.addEventListener('change', async () => {
+  if (!isGuestMode()) return;
+  const file = guestDirectFile.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 50 * 1024 * 1024) throw new Error('O arquivo ultrapassa o limite de 50 MB para este teste.');
+    applyGuestDirectM3u(await file.text(), undefined, file.name || 'Arquivo M3U local');
+  } catch (error) {
+    if (guestDirectStatus) guestDirectStatus.textContent = error.message;
+  } finally { guestDirectFile.value = ''; }
+});
+
 els.search.addEventListener('input', render);
 els.filter.addEventListener('change', render);
 els.clear.addEventListener('click', () => { sourceLoad++; showDeliveryLink(null); void guestCatalogCache?.clear();if(homeProfileId()){void loadLibraryCache.forget(homeProfileId()).catch(()=>{});void localData.remove('snapshot:'+homeProfileId()).catch(()=>{});}forgetSnapshot();stop();channels=[];selected=null; render(); homeCall('clear'); updateBridgePanel(); els.count.textContent = '00'; note('Cache local da biblioteca limpo. Fontes vinculadas à conta permanecem no servidor.'); });
